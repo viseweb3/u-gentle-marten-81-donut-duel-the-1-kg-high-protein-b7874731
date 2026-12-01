@@ -8,7 +8,7 @@
 // after kneading so its strong gluten relaxes, and no extra flour is
 // added while kneading — sticky dough bakes soft.
 
-import { mkdirSync, writeFileSync, chmodSync } from "node:fs";
+import { mkdirSync, writeFileSync, chmodSync, readFileSync } from "node:fs";
 
 const ENTRY =
   "1kg High-Protein Donuts (24)\n" +
@@ -19,12 +19,24 @@ const ENTRY =
   "Toppings: (1) Vanilla glaze: 150g icing sugar + 3 tbsp milk + 1 tsp vanilla. (2) Cinnamon sugar: 100g sugar + 2 tsp cinnamon; brush warm donuts with butter, toss to coat.\n" +
   "Tips: Keep oil at 170-175C with a thermometer and never crowd the pot, or donuts drink oil. Proof somewhere warm; under-proofed donuts stay dense. Glaze while warm to seal in softness, and eat the same day. Resist adding flour while kneading - sticky dough bakes soft.";
 
+// The gate allows 1-1000 UTF-8 characters, not only white space: refuse
+// to write anything outside it rather than submit an invalid entry.
+if (ENTRY.length < 1 || ENTRY.length > 1000 || ENTRY.trim() === "") {
+  throw new Error(`Entry must be 1-1000 characters, got ${ENTRY.length}`);
+}
+
 function main(): void {
   // Every output readable by every user (mode 0644), folders 0755.
   process.umask(0o022);
   mkdirSync("/output", { recursive: true, mode: 0o755 });
   writeFileSync("/output/entry.txt", ENTRY, { encoding: "utf8", mode: 0o644 });
   chmodSync("/output/entry.txt", 0o644);
+  // Read the file back: the entry is only good if exactly what was
+  // written is what the gate will read.
+  const written = readFileSync("/output/entry.txt", "utf8");
+  if (written !== ENTRY) {
+    throw new Error("Read-back mismatch on /output/entry.txt");
+  }
   console.log(`Wrote /output/entry.txt (${ENTRY.length} chars)`);
 }
 
